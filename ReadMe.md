@@ -16,6 +16,15 @@
 git clone
 ```
 
+修改以下配置，改成你自己的，mqtt配置务必修改或留空，否则可能存在意外的发信操作。
+
+```
+WECOM_WEBHOOK_URL=https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=你的机器人key
+
+MQTT_BROKER=broker.emqx.io
+MQTT_PORT=1883
+MQTT_TOPIC=sms/A1:B2:C3:D4:E5:F4/down
+```
 
 
 添加开机自启
