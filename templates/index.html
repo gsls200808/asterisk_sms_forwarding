@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>短信发送与分机管理工具</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1000px;
+            margin: 50px auto;
+            padding: 0 20px;
+        }
+        .container {
+            border: 1px solid #ddd;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+        }
+        .tab-container {
+            margin-bottom: 30px;
+        }
+        .tab-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .tab-button {
+            padding: 10px 20px;
+            background-color: #e9ecef;
+            border: 1px solid #ced4da;
+            border-radius: 4px 4px 0 0;
+            cursor: pointer;
+        }
+        .tab-button.active {
+            background-color: #007bff;
+            color: white;
+        }
+        .tab-content {
+            display: none;
+            border: 1px solid #ced4da;
+            border-top: none;
+            padding: 20px;
+            border-radius: 0 0 4px 4px;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #555;
+        }
+        input, textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+        textarea {
+            height: 120px;
+            resize: vertical;
+        }
+        button {
+            padding: 12px 20px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .btn-secondary {
+            background-color: #6c757d;
+        }
+        .btn-secondary:hover {
+            background-color: #545b62;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 4px;
+            display: none;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background-color: #f2f2f2;
+            font-weight: bold;
+        }
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        .status-online {
+            color: green;
+            font-weight: bold;
+        }
+        .status-offline {
+            color: red;
+            font-weight: bold;
+        }
+        .refresh-btn {
+            float: right;
+            background-color: #28a745;
+        }
+        .refresh-btn:hover {
+            background-color: #218838;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>短信发送与分机管理工具</h1>
+
+    <div class="tab-container">
+        <div class="tab-buttons">
+            <button class="tab-button active" onclick="switchTab('sms')">短信发送</button>
+            <button class="tab-button" onclick="switchTab('endpoints')">分机列表</button>
+        </div>
+
+        <!-- 短信发送表单 -->
+        <div id="sms-tab" class="tab-content active">
+            <form id="smsForm">
+                <div class="form-group">
+                    <label for="device">设备名称（如 quectel0）：</label>
+                    <input type="text" id="device" name="device" value="quectel0" required>
+                </div>
+                <div class="form-group">
+                    <label for="phone">目标手机号：</label>
+                    <input type="text" id="phone" name="phone" placeholder="例如：10086" required>
+                </div>
+                <div class="form-group">
+                    <label for="content">短信内容：</label>
+                    <textarea id="content" name="content" placeholder="请输入要发送的短信内容" required></textarea>
+                </div>
+                <button type="submit">发送短信</button>
+            </form>
+            <div id="result" class="result"></div>
+        </div>
+
+        <!-- 分机列表表格 -->
+        <div id="endpoints-tab" class="tab-content">
+            <button class="refresh-btn" onclick="loadEndpoints()">刷新分机列表</button>
+            <table id="endpointsTable">
+                <thead>
+                <tr>
+                    <th>分机号</th>
+                    <th>分机描述</th>
+                    <th>分机类型</th>
+                    <th>状态</th>
+                </tr>
+                </thead>
+                <tbody id="endpointsBody">
+                <!-- 动态加载数据 -->
+                </tbody>
+            </table>
+            <div id="endpointsResult" class="result"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 切换标签页
+    function switchTab(tabName) {
+        // 隐藏所有标签内容
+        document.querySelectorAll('.tab-content').forEach(tab => {
+            tab.classList.remove('active');
+        });
+
+        // 移除所有按钮激活状态
+        document.querySelectorAll('.tab-button').forEach(btn => {
+            btn.classList.remove('active');
+        });
+
+        // 激活选中的标签
+        document.getElementById(`${tabName}-tab`).classList.add('active');
+        event.target.classList.add('active');
+
+        // 如果切换到分机列表标签，自动加载数据
+        if (tabName === 'endpoints') {
+            loadEndpoints();
+        }
+    }
+
+    // 短信发送表单提交
+    document.getElementById('smsForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const resultDiv = document.getElementById('result');
+        resultDiv.style.display = 'none';
+
+        // 获取表单数据
+        const device = document.getElementById('device').value.trim();
+        const phone = document.getElementById('phone').value.trim();
+        const content = document.getElementById('content').value.trim();
+
+        // 发送请求（添加认证头）
+        fetch('/send_sms', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Basic ' + btoa('admin:admin123')
+            },
+            body: JSON.stringify({ device, phone, content })
+        })
+            .then(response => {
+                if (response.status === 401) {
+                    resultDiv.className = 'result error';
+                    resultDiv.textContent = '认证失败，请检查账号密码';
+                    resultDiv.style.display = 'block';
+                    return Promise.reject('认证失败');
+                }
+                return response.json();
+            })
+            .then(data => {
+                resultDiv.className = 'result ' + (data.code === 200 ? 'success' : 'error');
+                resultDiv.textContent = data.msg;
+                resultDiv.style.display = 'block';
+                if (data.code === 200) {
+                    document.getElementById('smsForm').reset(); // 清空表单
+                }
+            })
+            .catch(error => {
+                if (error !== '认证失败') {
+                    resultDiv.className = 'result error';
+                    resultDiv.textContent = '请求失败：' + error.message;
+                    resultDiv.style.display = 'block';
+                }
+            });
+    });
+
+    // 加载分机列表
+    function loadEndpoints() {
+        const resultDiv = document.getElementById('endpointsResult');
+        const tableBody = document.getElementById('endpointsBody');
+
+        resultDiv.style.display = 'none';
+        tableBody.innerHTML = '<tr><td colspan="4">正在加载...</td></tr>';
+
+        fetch('/get_endpoints', {
+            method: 'GET',
+            headers: {
+                'Authorization': 'Basic ' + btoa('admin:admin123')
+            }
+        })
+            .then(response => {
+                if (response.status === 401) {
+                    resultDiv.className = 'result error';
+                    resultDiv.textContent = '认证失败，请检查账号密码';
+                    resultDiv.style.display = 'block';
+                    tableBody.innerHTML = '';
+                    return Promise.reject('认证失败');
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (data.code === 200) {
+                    tableBody.innerHTML = '';
+
+                    if (data.data && data.data.length > 0) {
+                        data.data.forEach(endpoint => {
+                            const row = document.createElement('tr');
+
+                            const statusClass = endpoint.status === '在线' ? 'status-online' : 'status-offline';
+
+                            row.innerHTML = `
+                                <td>${endpoint.exten}</td>
+                                <td>${endpoint.description}</td>
+                                <td>${endpoint.type.toUpperCase()}</td>
+                                <td><span class="${statusClass}">${endpoint.status}</span></td>
+                            `;
+
+                            tableBody.appendChild(row);
+                        });
+                    } else {
+                        tableBody.innerHTML = '<tr><td colspan="4">没有找到分机</td></tr>';
+                    }
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.textContent = data.msg || '获取分机列表失败';
+                    resultDiv.style.display = 'block';
+                    tableBody.innerHTML = '<tr><td colspan="4">加载失败</td></tr>';
+                }
+            })
+            .catch(error => {
+                if (error !== '认证失败') {
+                    resultDiv.className = 'result error';
+                    resultDiv.textContent = '请求失败：' + error.message;
+                    resultDiv.style.display = 'block';
+                    tableBody.innerHTML = '<tr><td colspan="4">加载失败</td></tr>';
+                }
+            });
+    }
+</script>
+</body>
+</html>
